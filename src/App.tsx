@@ -1,5 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { AnimatePresence, MotionConfig, motion, useScroll, useSpring } from 'framer-motion';
+import {
+  AnimatePresence,
+  MotionConfig,
+  motion,
+  useReducedMotion,
+  useScroll,
+  useSpring,
+  useTransform,
+} from 'framer-motion';
 import {
   ArrowDown,
   ArrowUp,
@@ -11,6 +19,7 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { BrandMark } from './components/BrandMark';
+import { ReactorCanvas } from './components/ReactorCanvas';
 import { CustomCursor } from './components/CustomCursor';
 import { PortalIntro } from './components/PortalIntro';
 import { PortraitFrame } from './components/PortraitFrame';
@@ -48,6 +57,144 @@ function getStatusBadgeClass(status: StatusKind): string {
     default:
       return 'border-gunmetal bg-obsidian/80 text-silver';
   }
+}
+
+const EASE: [number, number, number, number] = [0.16, 1, 0.3, 1];
+
+/* Masked line reveal. The outer span watches the viewport so the hidden text still triggers. */
+function Reveal({ children, className = '', delay = 0 }: { children: string; className?: string; delay?: number }) {
+  return (
+    <motion.span className="reveal-mask" initial="hidden" whileInView="shown" viewport={{ once: true, amount: 0.2 }}>
+      <motion.span
+        className={`block ${className}`}
+        variants={{ hidden: { y: '105%' }, shown: { y: '0%' } }}
+        transition={{ duration: 1, delay, ease: EASE }}
+      >
+        {children}
+      </motion.span>
+    </motion.span>
+  );
+}
+
+/* Giant title with a hollow echo that drifts sideways as you scroll */
+function SceneTitle({ title, subtitle }: { title: string; subtitle?: string }) {
+  const ref = useRef<HTMLDivElement | null>(null);
+  const reduced = useReducedMotion();
+  const { scrollYProgress } = useScroll({ target: ref, offset: ['start end', 'end start'] });
+  const x = useTransform(scrollYProgress, [0, 1], ['4%', '-28%']);
+
+  return (
+    <div ref={ref} className="relative mb-12 md:mb-20">
+      <motion.span
+        aria-hidden="true"
+        style={{ x: reduced ? 0 : x }}
+        className="type-colossal outline-text pointer-events-none block whitespace-nowrap opacity-50"
+      >
+        {title}
+      </motion.span>
+      <h2 className="type-giant relative -mt-[0.45em]">
+        <Reveal className="metallic-text">{title}</Reveal>
+      </h2>
+      {subtitle && <p className="type-body mt-6">{subtitle}</p>}
+    </div>
+  );
+}
+
+function HeroStage({
+  name,
+  headline,
+  primaryCta,
+  secondaryCta,
+  scrollHint,
+  showReactor,
+  lightweight,
+  onWebGLStatus,
+}: {
+  name: string;
+  headline: string;
+  primaryCta: string;
+  secondaryCta: string;
+  scrollHint: string;
+  showReactor: boolean;
+  lightweight: boolean;
+  onWebGLStatus: (available: boolean) => void;
+}) {
+  const ref = useRef<HTMLElement | null>(null);
+  const reduced = useReducedMotion();
+  const { scrollYProgress } = useScroll({ target: ref, offset: ['start start', 'end end'] });
+  const reactorScale = useTransform(scrollYProgress, [0, 1], [1, 1.7]);
+  const reactorFade = useTransform(scrollYProgress, [0.55, 1], [1, 0.15]);
+  const nameY = useTransform(scrollYProgress, [0, 1], [0, -140]);
+  const copyY = useTransform(scrollYProgress, [0, 1], [0, -60]);
+  const copyFade = useTransform(scrollYProgress, [0.5, 0.9], [1, 0]);
+
+  return (
+    <section id="hero" ref={ref} className="sticky-track -mt-16">
+      <div className="sticky-stage isolate">
+        <div className="floor-grid" aria-hidden="true" />
+        <div className="pool pool-center" aria-hidden="true" />
+        <motion.div
+          className="absolute inset-0 -z-10 lg:left-[28%]"
+          style={reduced ? undefined : { scale: reactorScale, opacity: reactorFade }}
+        >
+          {showReactor && (
+            <ReactorCanvas activating={false} lightweight={lightweight} onWebGLStatus={onWebGLStatus} />
+          )}
+        </motion.div>
+        <div
+          className="pointer-events-none absolute inset-0 -z-10 bg-gradient-to-t from-obsidian via-obsidian/50 to-transparent"
+          aria-hidden="true"
+        />
+
+        <div className="shell flex h-full flex-col justify-end pb-28 pt-20 md:pb-16">
+          <motion.h1 className="type-colossal max-w-[6em]" style={reduced ? undefined : { y: nameY }}>
+            <Reveal className="metallic-text">{name}</Reveal>
+          </motion.h1>
+          <motion.div
+            className="mt-6 grid items-end gap-7 lg:grid-cols-12"
+            style={reduced ? undefined : { y: copyY, opacity: copyFade }}
+          >
+            <p className="type-lead lg:col-span-7">{headline}</p>
+            <div className="flex flex-wrap items-center gap-x-8 gap-y-3 lg:col-span-5 lg:justify-end">
+              <a href="#concepts" className="btn-reactor">{primaryCta}</a>
+              <a href="#journey" className="btn-quiet">{secondaryCta}</a>
+            </div>
+          </motion.div>
+          <a href="#about" className="mt-8 hidden items-center gap-2 text-sm text-silver hover:text-energy lg:inline-flex">
+            <ArrowDown className="h-4 w-4" />
+            <span>{scrollHint}</span>
+          </a>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function PhilosophyStage({ title, primary, secondary }: { title: string; primary: string; secondary: string }) {
+  const ref = useRef<HTMLElement | null>(null);
+  const reduced = useReducedMotion();
+  const { scrollYProgress } = useScroll({ target: ref, offset: ['start start', 'end end'] });
+  const scale = useTransform(scrollYProgress, [0, 0.5], [0.82, 1]);
+  const fade = useTransform(scrollYProgress, [0.35, 0.65], [0, 1]);
+  const beam = useTransform(scrollYProgress, [0, 0.7], [0, 1]);
+
+  return (
+    <section ref={ref} className="sticky-track">
+      <div className="sticky-stage isolate text-center">
+        <div className="pool pool-center" aria-hidden="true" />
+        <div className="shell">
+          <p className="mb-6 text-base text-energy">{title}</p>
+          <motion.blockquote className="type-lead md:text-7xl" style={reduced ? undefined : { scale }}>
+            <span className="metallic-text">“{primary}”</span>
+          </motion.blockquote>
+          <motion.div className="horizon my-8" style={reduced ? undefined : { scaleX: beam }} />
+          <motion.p className="type-body mx-auto" style={reduced ? undefined : { opacity: fade }}>
+            {secondary}
+          </motion.p>
+        </div>
+      </div>
+    </section>
+  );
 }
 
 export function App() {
@@ -192,19 +339,14 @@ export function App() {
         />
 
         {/* Sticky Header */}
-        <header className="sticky top-0 z-30 border-b border-gunmetal/60 bg-obsidian/85 backdrop-blur-md">
-          <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between px-5 sm:px-8 lg:px-16">
-            <a
-              href="#hero"
-              className="inline-flex items-center gap-3 text-frost transition-opacity hover:opacity-90"
-            >
+        <header className="sticky top-0 z-30 bg-gradient-to-b from-obsidian via-obsidian/80 to-transparent">
+          <div className="shell flex h-16 items-center justify-between gap-3">
+            <a href="#hero" className="inline-flex items-center gap-3 text-frost">
               <BrandMark size={30} />
-              <span className="font-display text-lg font-bold uppercase tracking-[0.14em] sm:text-xl">
-                {siteConfig.identity.name}
-              </span>
+              <span className="font-display text-xl font-bold uppercase">{siteConfig.identity.name}</span>
             </a>
 
-            <nav className="hidden items-center gap-7 md:flex" aria-label="Primary navigation">
+            <nav className="hidden items-center gap-8 md:flex" aria-label="Primary navigation">
               {[
                 { id: 'about', label: t.nav.about },
                 { id: 'skills', label: t.nav.skills },
@@ -212,95 +354,52 @@ export function App() {
                 { id: 'journey', label: t.nav.journey },
                 { id: 'contact', label: t.nav.contact },
               ].map((link) => (
-                <a
-                  key={link.id}
-                  href={`#${link.id}`}
-                  className="font-mono text-xs uppercase tracking-[0.14em] text-silver transition-colors hover:text-energy"
-                >
+                <a key={link.id} href={`#${link.id}`} className="text-sm text-silver transition-colors hover:text-energy">
                   {link.label}
                 </a>
               ))}
             </nav>
 
-            <div className="flex items-center gap-2.5">
+            <div className="flex items-center gap-4">
               <button
                 type="button"
                 onClick={handleToggleLang}
                 aria-label={t.nav.langToggleLabel}
-                className="inline-flex min-h-[38px] items-center border border-gunmetal bg-titanium px-3 py-1.5 font-mono text-xs tracking-[0.12em] text-frost transition-colors hover:border-energy/60 hover:text-energy chamfer-sm"
+                className="min-h-[44px] px-2 text-sm text-frost hover:text-energy"
               >
                 {t.nav.langToggle}
               </button>
-
               <button
                 type="button"
                 onClick={() => setCommandOpen(true)}
                 aria-label={t.commandPalette.title}
-                className="hidden min-h-[38px] items-center gap-2 border border-gunmetal bg-titanium px-3 py-1.5 font-mono text-xs uppercase tracking-[0.1em] text-silver transition-colors hover:border-energy/60 hover:text-frost md:inline-flex chamfer-sm"
+                className="hidden min-h-[44px] items-center gap-1.5 text-sm text-silver hover:text-frost md:inline-flex"
               >
-                <Command className="h-3.5 w-3.5 text-energy" />
+                <Command className="h-4 w-4 text-energy" />
                 <span>K</span>
               </button>
             </div>
           </div>
         </header>
 
-        {/* Main Content — generous mobile bottom padding so dock never overlaps content or footer */}
-        <main id="main-content" className="pb-28 md:pb-0">
-          {/* 01. HERO */}
-          <section
-            id="hero"
-            className="relative mx-auto flex min-h-[calc(100svh-4rem)] max-w-[1440px] items-center px-5 py-12 sm:px-8 md:py-20 lg:px-16"
-          >
-            <div
-              className="pointer-events-none absolute -top-24 right-0 h-[420px] w-[420px] rounded-full opacity-25 blur-3xl"
-              style={{ background: 'radial-gradient(circle, #063D26 0%, transparent 70%)' }}
-              aria-hidden="true"
-            />
-            <div className="relative grid w-full items-center gap-10 lg:grid-cols-12 lg:gap-12">
-              <div className="lg:col-span-7">
-                <p className="inline-flex items-center gap-2.5 font-mono text-xs uppercase tracking-[0.22em] text-energy">
-                  <span className="h-1.5 w-1.5 rounded-full bg-energy" />
-                  <span>{t.hero.eyebrow}</span>
-                </p>
+        <main id="main-content">
+          <HeroStage
+            name={t.hero.name}
+            headline={t.hero.headline}
+            primaryCta={t.hero.primaryCta}
+            secondaryCta={t.hero.secondaryCta}
+            scrollHint={t.hero.scrollHint}
+            showReactor={!showPortal}
+            lightweight={lightweight}
+            onWebGLStatus={setWebglAvailable}
+          />
 
-                <h1 className="mt-4 font-display text-[54px] font-extrabold uppercase leading-[0.94] tracking-[0.04em] metallic-text sm:text-[78px] lg:text-[104px]">
-                  {t.hero.name}
-                </h1>
-
-                <p className="mt-4 max-w-2xl font-display text-2xl font-semibold tracking-wide text-frost sm:text-3xl lg:text-[34px]">
-                  {t.hero.headline}
-                </p>
-
-                <p className="mt-5 max-w-xl text-base text-silver sm:text-lg">
-                  {t.hero.description}
-                </p>
-
-                <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
-                  <a
-                    href="#concepts"
-                    className="inline-flex min-h-[50px] items-center justify-center border border-energy/80 bg-reactor/25 px-7 py-3 font-mono text-xs font-medium uppercase tracking-[0.18em] text-frost shadow-emerald transition-colors hover:bg-reactor/45 chamfer-sm"
-                  >
-                    {t.hero.primaryCta}
-                  </a>
-                  <a
-                    href="#journey"
-                    className="inline-flex min-h-[50px] items-center justify-center border border-gunmetal bg-titanium px-7 py-3 font-mono text-xs uppercase tracking-[0.18em] text-silver transition-colors hover:border-energy/50 hover:text-frost chamfer-sm"
-                  >
-                    {t.hero.secondaryCta}
-                  </a>
-                </div>
-
-                <a
-                  href="#about"
-                  className="mt-10 hidden items-center gap-2 font-mono text-[11px] uppercase tracking-[0.2em] text-silver/75 transition-colors hover:text-energy lg:inline-flex"
-                >
-                  <ArrowDown className="h-3.5 w-3.5" />
-                  <span>{t.hero.scrollHint}</span>
-                </a>
-              </div>
-
-              <div className="mx-auto w-full max-w-[360px] lg:col-span-5 lg:max-w-[420px]">
+          {/* Opening statement and hero portrait */}
+          <section className="scene scene-clip">
+            <div className="pool pool-right" aria-hidden="true" />
+            <div className="shell grid items-center gap-14 lg:grid-cols-12">
+              <p className="type-lead lg:col-span-7">{t.hero.description}</p>
+              <div className="ml-auto w-[85%] max-w-[420px] lg:col-span-4 lg:col-start-9 lg:w-full">
                 <PortraitFrame
                   src={siteConfig.media.heroPortrait}
                   alt={siteConfig.identity.name}
@@ -311,417 +410,95 @@ export function App() {
             </div>
           </section>
 
-          {/* 02. ABOUT ME */}
-          <section
-            id="about"
-            className="mx-auto max-w-[1440px] border-t border-gunmetal/70 px-5 py-20 sm:px-8 md:py-28 lg:px-16"
-          >
-            <div className="grid items-start gap-10 lg:grid-cols-12 lg:gap-16">
-              <div className="mx-auto w-full max-w-[320px] lg:col-span-4 lg:max-w-none">
-                <PortraitFrame
-                  src={siteConfig.media.aboutPortrait}
-                  alt={`${siteConfig.identity.name} portrait`}
-                  label={t.about.portraitLabel}
-                  hint={t.about.portraitHint}
-                />
-                <div className="mt-5 border border-gunmetal bg-titanium/70 p-4 font-mono text-xs text-silver chamfer-sm">
-                  <p className="text-frost">{t.about.metaRole}</p>
-                  <p className="mt-1">{t.about.metaFocus}</p>
-                  <p className="mt-2 text-energy/90">{t.about.metaLocation}</p>
+          <div className="horizon" aria-hidden="true" />
+
+          {/* About */}
+          <section id="about" className="scene scene-clip">
+            <div className="pool pool-left" aria-hidden="true" />
+            <div className="shell">
+              <SceneTitle title={t.about.title} />
+              <p className="type-lead max-w-5xl">
+                <span className="text-energy">“</span>{t.about.lead}<span className="text-energy">”</span>
+              </p>
+              <div className="mt-16 grid items-start gap-12 lg:grid-cols-12">
+                <div className="w-[80%] max-w-[360px] lg:col-span-4 lg:w-full">
+                  <PortraitFrame
+                    src={siteConfig.media.aboutPortrait}
+                    alt={`${siteConfig.identity.name} portrait`}
+                    label={t.about.portraitLabel}
+                    hint={t.about.portraitHint}
+                  />
+                  <div className="hairline mt-6 pt-4 text-base text-silver">
+                    <p className="text-frost">{t.about.metaRole}</p>
+                    <p>{t.about.metaFocus}</p>
+                    <p className="text-energy">{t.about.metaLocation}</p>
+                  </div>
                 </div>
-              </div>
-
-              <div className="lg:col-span-8">
-                <p className="font-mono text-xs uppercase tracking-[0.22em] text-energy">
-                  {t.about.eyebrow}
-                </p>
-                <h2 className="mt-3 font-display text-5xl font-bold uppercase tracking-[0.04em] metallic-text sm:text-6xl">
-                  {t.about.title}
-                </h2>
-                <p className="mt-6 border-l-2 border-reactor pl-5 font-display text-2xl font-medium text-frost sm:text-3xl">
-                  “{t.about.lead}”
-                </p>
-
-                <div className="mt-8 space-y-5 text-base text-silver sm:text-lg">
+                <div className="space-y-7 lg:col-span-6 lg:col-start-6 lg:pt-24">
                   {t.about.paragraphs.map((paragraph) => (
-                    <p key={paragraph}>{paragraph}</p>
+                    <p key={paragraph} className="type-body">{paragraph}</p>
                   ))}
                 </div>
               </div>
             </div>
           </section>
 
-          {/* 03. SKILLS & FOCUS AREAS */}
-          <section
-            id="skills"
-            className="mx-auto max-w-[1440px] border-t border-gunmetal/70 px-5 py-20 sm:px-8 md:py-28 lg:px-16"
-          >
-            <div className="max-w-2xl">
-              <p className="font-mono text-xs uppercase tracking-[0.22em] text-energy">
-                {t.skills.eyebrow}
-              </p>
-              <h2 className="mt-3 font-display text-5xl font-bold uppercase tracking-[0.04em] metallic-text sm:text-6xl">
-                {t.skills.title}
-              </h2>
-              <p className="mt-4 text-base text-silver">{t.skills.subtitle}</p>
-            </div>
-
-            <div className="mt-12 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-              {t.skills.items.map((skill) => {
-                const isOpen = expandedSkill === skill.id;
-                return (
-                  <article
-                    key={skill.id}
-                    className="border border-gunmetal bg-titanium/70 transition-colors hover:border-reactor/70 chamfer-sm"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => setExpandedSkill(isOpen ? null : skill.id)}
-                      aria-expanded={isOpen}
-                      className="flex w-full flex-col p-6 text-left"
-                    >
-                      <div className="flex w-full items-center justify-between gap-3">
-                        <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-silver/80">
-                          {skill.code}
-                        </span>
-                        <span className="border border-gunmetal bg-obsidian px-2.5 py-0.5 font-mono text-[11px] uppercase tracking-[0.14em] text-energy">
-                          {skill.stage}
-                        </span>
-                      </div>
-
-                      <div className="mt-4 flex w-full items-start justify-between gap-3">
-                        <h3 className="font-display text-2xl font-semibold uppercase tracking-wide text-frost sm:text-[26px]">
-                          {skill.title}
-                        </h3>
-                        <ChevronDown
-                          className={`mt-1 h-5 w-5 shrink-0 text-silver transition-transform ${
-                            isOpen ? 'rotate-180 text-energy' : ''
-                          }`}
-                        />
-                      </div>
-
-                      <p className="mt-3 text-base text-silver">{skill.summary}</p>
-                    </button>
-
-                    {isOpen && (
-                      <div className="border-t border-gunmetal/70 bg-obsidian/55 px-6 py-4">
-                        <ul className="space-y-2 text-sm text-frost/90">
-                          {skill.focusPoints.map((point) => (
-                            <li key={point} className="flex items-start gap-2.5">
-                              <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-reactor" />
-                              <span>{point}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
-                  </article>
-                );
-              })}
-            </div>
-          </section>
-
-          {/* 04. SELECTED CONCEPTS / CONCEPT LAB */}
-          <section
-            id="concepts"
-            className="mx-auto max-w-[1440px] border-t border-gunmetal/70 px-5 py-20 sm:px-8 md:py-28 lg:px-16"
-          >
-            <div className="max-w-2xl">
-              <p className="font-mono text-xs uppercase tracking-[0.22em] text-energy">
-                {t.concepts.eyebrow}
-              </p>
-              <h2 className="mt-3 font-display text-5xl font-bold uppercase tracking-[0.04em] metallic-text sm:text-6xl">
-                {t.concepts.title}
-              </h2>
-              <p className="mt-4 text-base text-silver">{t.concepts.subtitle}</p>
-            </div>
-
-            <div className="mt-12 grid gap-6 lg:grid-cols-2">
-              {projects.map((project) => (
-                <article
-                  key={project.id}
-                  className="flex flex-col justify-between border border-gunmetal bg-titanium/70 p-6 transition-colors hover:border-reactor/80 sm:p-8 chamfer"
-                >
-                  <div>
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-mono text-[11px] uppercase tracking-[0.16em] text-silver">
-                        {project.type[lang]}
-                      </span>
-                      <span
-                        className={`border px-2.5 py-0.5 font-mono text-[11px] uppercase tracking-[0.12em] ${getStatusBadgeClass(
-                          project.status
-                        )}`}
-                      >
-                        {project.statusLabel[lang]}
-                      </span>
-                    </div>
-
-                    <h3 className="mt-5 font-display text-3xl font-bold uppercase tracking-wide text-frost sm:text-4xl">
-                      {project.title}
-                    </h3>
-
-                    <p className="mt-3 text-base text-silver">{project.summary[lang]}</p>
-
-                    <div className="mt-5 flex flex-wrap gap-2">
-                      {project.technologies.map((tech) => (
-                        <span
-                          key={tech.name}
-                          className="border border-gunmetal bg-obsidian px-3 py-1 font-mono text-xs text-frost/85"
-                        >
-                          {tech.name} · <span className="text-silver">{tech.stage}</span>
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="mt-8 border-t border-gunmetal/70 pt-5">
-                    {project.caseStudy ? (
+          {/* Skills: open editorial rows */}
+          <section id="skills" className="scene scene-deep scene-clip">
+            <div className="pool pool-right" aria-hidden="true" />
+            <div className="shell">
+              <SceneTitle title={t.skills.title} subtitle={t.skills.subtitle} />
+              <div className="hairline-bottom">
+                {t.skills.items.map((skill) => {
+                  const isOpen = expandedSkill === skill.id;
+                  return (
+                    <article key={skill.id} className="editorial-row" data-open={isOpen}>
                       <button
                         type="button"
-                        onClick={() => setActiveProject(project)}
-                        className="inline-flex min-h-[46px] items-center justify-center border border-energy/70 bg-reactor/20 px-5 py-2.5 font-mono text-xs uppercase tracking-[0.16em] text-frost transition-colors hover:bg-reactor/40 chamfer-sm"
+                        onClick={() => setExpandedSkill(isOpen ? null : skill.id)}
+                        aria-expanded={isOpen}
+                        className="grid w-full gap-4 text-left lg:grid-cols-12"
                       >
-                        {t.concepts.viewCaseStudy}
+                        <span className="flex items-start justify-between gap-4 lg:col-span-6">
+                          <span className="row-title">{skill.title}</span>
+                          <ChevronDown className={`mt-2 h-6 w-6 shrink-0 text-energy transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+                        </span>
+                        <span className="block lg:col-span-5 lg:col-start-8">
+                          <span className="block text-sm text-energy">{skill.code} / {skill.stage}</span>
+                          <span className="type-body mt-2 block">{skill.summary}</span>
+                        </span>
                       </button>
-                    ) : (
-                      <p className="font-mono text-xs text-silver/80">{t.concepts.plannedNotice}</p>
-                    )}
-                  </div>
-                </article>
-              ))}
-            </div>
-
-            <div className="mt-8 flex items-center gap-3 border border-gunmetal bg-obsidian/70 px-5 py-4 font-mono text-xs text-silver chamfer-sm">
-              <span className="h-2 w-2 shrink-0 rounded-full bg-reactor animate-pulse" />
-              <span>{t.concepts.archiveBanner}</span>
-            </div>
-          </section>
-
-          {/* 05. MY JOURNEY */}
-          <section
-            id="journey"
-            className="mx-auto max-w-[1440px] border-t border-gunmetal/70 px-5 py-20 sm:px-8 md:py-28 lg:px-16"
-          >
-            <div className="grid gap-12 lg:grid-cols-12">
-              <div className="lg:col-span-4 lg:sticky lg:top-24 lg:self-start">
-                <p className="font-mono text-xs uppercase tracking-[0.22em] text-energy">
-                  {t.journey.eyebrow}
-                </p>
-                <h2 className="mt-3 font-display text-5xl font-bold uppercase tracking-[0.04em] metallic-text sm:text-6xl">
-                  {t.journey.title}
-                </h2>
-                <p className="mt-4 text-base text-silver">{t.journey.subtitle}</p>
-              </div>
-
-              <div className="relative space-y-6 border-l border-gunmetal pl-6 sm:pl-8 lg:col-span-8">
-                {journeyMilestones.map((m) => (
-                  <article
-                    key={m.id}
-                    className="relative border border-gunmetal bg-titanium/65 p-5 sm:p-6 chamfer-sm"
-                  >
-                    <span
-                      className="absolute -left-[31px] top-6 h-2.5 w-2.5 rounded-full border border-obsidian bg-reactor sm:-left-[39px]"
-                      aria-hidden="true"
-                    />
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-mono text-xs uppercase tracking-[0.18em] text-energy">
-                        {m.order}
-                        {m.date ? ` // ${m.date}` : ''}
-                      </span>
-                      <span
-                        className={`border px-2.5 py-0.5 font-mono text-[11px] uppercase tracking-[0.12em] ${getStatusBadgeClass(
-                          m.status
-                        )}`}
-                      >
-                        {t.journey.statusMap[m.status]}
-                      </span>
-                    </div>
-                    <h3 className="mt-3 font-display text-2xl font-semibold uppercase tracking-wide text-frost sm:text-3xl">
-                      {m.title[lang]}
-                    </h3>
-                    <p className="mt-2 text-base text-silver">{m.description[lang]}</p>
-                  </article>
-                ))}
+                      <AnimatePresence initial={false}>
+                        {isOpen && (
+                          <motion.ul
+                            initial={{ height: 0, opacity: 0 }}
+                            animate={{ height: 'auto', opacity: 1 }}
+                            exit={{ height: 0, opacity: 0 }}
+                            transition={{ duration: 0.5, ease: EASE }}
+                            className="overflow-hidden lg:ml-[58.33%]"
+                          >
+                            {skill.focusPoints.map((point) => (
+                              <li key={point} className="flex gap-4 pt-3 text-base text-frost">
+                                <span className="mt-3 h-px w-6 shrink-0 bg-energy" />
+                                <span>{point}</span>
+                              </li>
+                            ))}
+                          </motion.ul>
+                        )}
+                      </AnimatePresence>
+                    </article>
+                  );
+                })}
               </div>
             </div>
           </section>
 
-          {/* 06. CURRENTLY EXPLORING */}
-          <section
-            id="exploring"
-            className="mx-auto max-w-[1440px] border-t border-gunmetal/70 px-5 py-20 sm:px-8 md:py-28 lg:px-16"
-          >
-            <div className="max-w-2xl">
-              <p className="font-mono text-xs uppercase tracking-[0.22em] text-energy">
-                {t.exploring.eyebrow}
-              </p>
-              <h2 className="mt-3 font-display text-5xl font-bold uppercase tracking-[0.04em] metallic-text sm:text-6xl">
-                {t.exploring.title}
-              </h2>
-              <p className="mt-4 text-base text-silver">{t.exploring.subtitle}</p>
-            </div>
-
-            <div className="mt-10 flex flex-wrap gap-3">
-              {t.exploring.items.map((item) => {
-                const active = item.id === activeExploringObj.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => setSelectedExploring(item.id)}
-                    aria-pressed={active}
-                    className={`min-h-[44px] border px-4 py-2 font-mono text-xs uppercase tracking-[0.12em] transition-colors chamfer-sm ${
-                      active
-                        ? 'border-energy/80 bg-reactor/25 text-frost shadow-emerald'
-                        : 'border-gunmetal bg-titanium text-silver hover:border-reactor/70 hover:text-frost'
-                    }`}
-                  >
-                    {item.label}
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="mt-6 border-l-2 border-energy bg-titanium/70 px-5 py-4">
-              <p className="font-mono text-xs uppercase tracking-[0.16em] text-energy">
-                {activeExploringObj.label}
-              </p>
-              <p className="mt-1.5 text-base text-frost/90">{activeExploringObj.note}</p>
-            </div>
-          </section>
-
-          {/* 07. PERSONAL PHILOSOPHY */}
-          <section className="relative mx-auto max-w-[1440px] border-t border-gunmetal/70 px-5 py-24 text-center sm:px-8 md:py-32 lg:px-16">
-            <div
-              className="pointer-events-none absolute left-1/2 top-1/2 h-72 w-72 -translate-x-1/2 -translate-y-1/2 rounded-full opacity-25 blur-3xl"
-              style={{ background: 'radial-gradient(circle, #0D8B49 0%, transparent 70%)' }}
-              aria-hidden="true"
-            />
-            <div className="relative mx-auto max-w-4xl">
-              <p className="font-mono text-xs uppercase tracking-[0.24em] text-energy">
-                {t.philosophy.eyebrow} · {t.philosophy.title}
-              </p>
-              <blockquote className="mt-6 font-display text-4xl font-bold uppercase leading-[1.05] tracking-[0.03em] metallic-text sm:text-6xl lg:text-7xl">
-                “{t.philosophy.primaryQuote}”
-              </blockquote>
-              <p className="mt-8 text-base text-silver sm:text-lg">{t.philosophy.secondaryQuote}</p>
-            </div>
-          </section>
-
-          {/* 08. CONTACT */}
-          <ContactSection t={t.contact} />
-        </main>
-
-        {/* Footer — extra bottom clearance on mobile for bottom dock */}
-        <footer className="border-t border-gunmetal bg-shadow pb-28 md:pb-0">
-          <div className="mx-auto max-w-[1440px] px-5 py-12 sm:px-8 lg:px-16">
-            <div className="flex flex-col justify-between gap-8 md:flex-row md:items-end">
-              <div>
-                <div className="flex items-center gap-3">
-                  <BrandMark size={30} />
-                  <span className="font-display text-xl font-bold uppercase tracking-[0.14em] text-frost">
-                    {siteConfig.identity.name}
-                  </span>
-                </div>
-                <p className="mt-3 max-w-md text-sm text-silver">{t.footer.tagline}</p>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-4">
-                <button
-                  type="button"
-                  onClick={handleReplayIntro}
-                  className="inline-flex min-h-[40px] items-center gap-2 border border-gunmetal bg-titanium px-4 py-2 font-mono text-[11px] uppercase tracking-[0.14em] text-silver transition-colors hover:border-energy/60 hover:text-frost chamfer-sm"
-                >
-                  <RotateCcw className="h-3.5 w-3.5" />
-                  <span>{t.footer.replayIntro}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-                  className="inline-flex min-h-[40px] items-center gap-2 border border-gunmetal bg-titanium px-4 py-2 font-mono text-[11px] uppercase tracking-[0.14em] text-frost transition-colors hover:border-energy/60 hover:text-energy chamfer-sm"
-                >
-                  <ArrowUp className="h-3.5 w-3.5" />
-                  <span>{t.footer.backToTop}</span>
-                </button>
-              </div>
-            </div>
-
-            <div className="mt-8 flex flex-col justify-between gap-2 border-t border-gunmetal/70 pt-6 font-mono text-xs text-silver/75 sm:flex-row">
-              <p>© {new Date().getFullYear()} {t.footer.rights}</p>
-              <p>{siteConfig.identity.sectorCode} · {lang === 'en' ? siteConfig.identity.locationEn : siteConfig.identity.locationBn}</p>
-            </div>
-          </div>
-        </footer>
-
-        {/* Mobile Bottom Dock — safe-area aware for Android & iOS */}
-        <nav
-          aria-label="Mobile quick navigation"
-          className="fixed bottom-0 left-0 right-0 z-30 border-t border-gunmetal bg-obsidian/95 px-2 pt-2 backdrop-blur-md safe-dock-pb md:hidden"
-        >
-          <div className="grid grid-cols-4 gap-1">
-            <button
-              type="button"
-              onClick={() => handleNavigate('about')}
-              className="flex min-h-[48px] flex-col items-center justify-center gap-1 rounded text-silver transition-colors active:text-energy"
-            >
-              <Compass className="h-4 w-4" />
-              <span className="font-mono text-[10px] uppercase tracking-wide">{t.dock.explore}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => handleNavigate('concepts')}
-              className="flex min-h-[48px] flex-col items-center justify-center gap-1 rounded text-silver transition-colors active:text-energy"
-            >
-              <FolderGit2 className="h-4 w-4" />
-              <span className="font-mono text-[10px] uppercase tracking-wide">{t.dock.concepts}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => handleNavigate('contact')}
-              className="flex min-h-[48px] flex-col items-center justify-center gap-1 rounded text-silver transition-colors active:text-energy"
-            >
-              <Mail className="h-4 w-4" />
-              <span className="font-mono text-[10px] uppercase tracking-wide">{t.dock.contact}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setCommandOpen(true)}
-              className="flex min-h-[48px] flex-col items-center justify-center gap-1 rounded text-energy transition-colors"
-            >
-              <Command className="h-4 w-4" />
-              <span className="font-mono text-[10px] uppercase tracking-wide">{t.dock.commands}</span>
-            </button>
-          </div>
-        </nav>
-
-        {/* Overlays */}
-        <CommandPalette
-          open={commandOpen}
-          onClose={() => setCommandOpen(false)}
-          t={t}
-          onNavigate={handleNavigate}
-          onToggleLang={handleToggleLang}
-          onReplayIntro={handleReplayIntro}
-          onToggleLightweight={() => setLightweight((prev) => !prev)}
-          onTriggerEasterEgg={handleTriggerEasterEgg}
-        />
-
-        <CaseStudyModal
-          project={activeProject}
-          lang={lang}
-          labels={t.concepts.caseStudyLabels}
-          onClose={() => setActiveProject(null)}
-        />
-
-        <EasterEggPanel
-          active={activeEasterEgg}
-          t={t.easterEggs}
-          webglLabel={webglStatusText}
-          onClose={() => setActiveEasterEgg(null)}
-        />
-      </div>
-    </MotionConfig>
-  );
-}
-
-export default App;
+          {/* Concepts: alternating magazine spreads */}
+          <section id="concepts" className="scene scene-clip">
+            <div className="pool pool-left" aria-hidden="true" />
+            <div className="shell">
+              <SceneTitle title={t.concepts.title} subtitle={t.concepts.subtitle} />
+              {projects.map((project, index) => (
+                <article key={project.id} className="hairline grid gap-8 py-16 md:py-28 lg:grid-cols-12">
+                  <h3 className={`type-colossal break-words lg:col-span-12 ${index % 2 ? 'text-right' : ''}`}>
+          
